@@ -4,7 +4,7 @@ export const instant = false
 import { notFound } from "next/navigation";
 
 import { getPageBySlug } from "@/service/cms.service";
-import HomePage from "@/components/cms/pages/home-page";
+import HomePageContent from "@/components/cms/pages/home-page";
 
 export default async function HomePage() {
   const page = await getPageBySlug("home");
@@ -13,5 +13,5 @@ export default async function HomePage() {
     notFound();
   }
 
-  return <HomePage page={page} />;
+  return <HomePageContent page={page} />;
 }
