@@ -68,3 +68,24 @@ export async function moderateReview(id: string, data: { status: "APPROVED" | "R
   if (!isError(result)) revalidatePath("/admin/reviews");
   return result;
 }
+
+
+export type FeaturedReview = {
+  id: string;
+  rating: number;
+  title: string | null;
+  body: string;
+  createdAt: string;
+  user: { name: string | null };
+  product: { name: string };
+};
+
+export async function getFeaturedReviews(limit = 8): Promise<FeaturedReview[]> {
+  const result = await request<FeaturedReview[]>(
+    `/reviews/featured?limit=${limit}`,
+    { next: { revalidate: 60 } },
+    false,
+  );
+
+  return isApiError(result) || !Array.isArray(result) ? [] : result;
+}
