@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { getPageBySlug } from "@/service/cms.service";
-import FaqPageContent from "@/components/cms/pages/faq-page";
+import FaqPageContent from "@/components/cms/pages/faq-page-content";
 
 export const metadata: Metadata = {
   title: "Frequently Asked Questions",
