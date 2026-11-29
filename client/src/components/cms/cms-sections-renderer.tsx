@@ -8,7 +8,6 @@ import {
 
 import { safeLinkUrl, safeMediaUrl } from "@/lib/safe-url";
 import { renderLexical } from "./lexical-renderer";
-import { PublicProductCollectionBlock } from "./public-product-collection-block";
 
 type Props = {
   page: CmsPage;
@@ -67,24 +66,15 @@ function BlockRenderer({ block }: { block: ContentBlock }) {
   }
 
   const content = block.content;
-
   const width = block.settings.width ?? "full";
   const alignment = block.settings.alignment ?? "left";
-
-  const wrapperClass = `mx-auto w-full ${
-    WIDTH[width]
-  } ${ALIGN[alignment]}`;
+  const wrapperClass = "mx-auto w-full " + WIDTH[width] + " " + ALIGN[alignment];
 
   switch (block.type) {
     case "RICH_TEXT": {
       const editorState =
-        typeof content.editorState === "string"
-          ? content.editorState
-          : "";
-
-      const richContent = editorState
-        ? renderLexical(editorState)
-        : null;
+        typeof content.editorState === "string" ? content.editorState : "";
+      const richContent = editorState ? renderLexical(editorState) : null;
 
       return (
         <div className={wrapperClass}>
@@ -105,17 +95,13 @@ function BlockRenderer({ block }: { block: ContentBlock }) {
               typeof item === "string" && item.length > 0,
           )
         : [];
+      const listClass =
+        block.type === "BULLET_LIST" ? "list-disc space-y-2 pl-6" : "space-y-2";
 
       return (
-        <ul
-          className={`${wrapperClass} ${
-            block.type === "BULLET_LIST"
-              ? "list-disc space-y-2 pl-6"
-              : "space-y-2"
-          }`}
-        >
+        <ul className={wrapperClass + " " + listClass}>
           {items.map((item, index) => (
-            <li key={`${index}-${item}`}>
+            <li key={String(index) + "-" + item}>
               {block.type === "CHECKLIST" ? "✓ " : ""}
               {item}
             </li>
@@ -125,9 +111,7 @@ function BlockRenderer({ block }: { block: ContentBlock }) {
     }
 
     case "BUTTONS": {
-      const items = Array.isArray(content.items)
-        ? content.items
-        : [];
+      const items = Array.isArray(content.items) ? content.items : [];
 
       return (
         <div className="flex flex-wrap gap-3">
@@ -144,26 +128,16 @@ function BlockRenderer({ block }: { block: ContentBlock }) {
             }
 
             const safeUrl = safeLinkUrl(value.url);
-
-            if (!safeUrl) {
-              return null;
-            }
+            if (!safeUrl) return null;
+            const external = /^https?:\/\//i.test(safeUrl);
 
             return (
               <a
                 key={index}
                 href={safeUrl}
                 className="inline-flex rounded-md bg-primary px-4 py-2 text-primary-foreground"
-                target={
-                  /^https?:\/\//i.test(safeUrl)
-                    ? "_blank"
-                    : undefined
-                }
-                rel={
-                  /^https?:\/\//i.test(safeUrl)
-                    ? "noopener noreferrer"
-                    : undefined
-                }
+                target={external ? "_blank" : undefined}
+                rel={external ? "noopener noreferrer" : undefined}
               >
                 {value.label}
               </a>
@@ -175,7 +149,6 @@ function BlockRenderer({ block }: { block: ContentBlock }) {
 
     case "IMAGE": {
       const media = content.media;
-
       const rawUrl =
         typeof media === "object" &&
         media !== null &&
@@ -185,23 +158,15 @@ function BlockRenderer({ block }: { block: ContentBlock }) {
           : typeof media === "string"
             ? media
             : "";
-
       const url = safeMediaUrl(rawUrl);
-
-      if (!url) {
-        return null;
-      }
+      if (!url) return null;
 
       return (
         <figure className={wrapperClass}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={url}
-            alt={
-              typeof content.altText === "string"
-                ? content.altText
-                : ""
-            }
+            alt={typeof content.altText === "string" ? content.altText : ""}
             loading="lazy"
             className="h-auto w-full rounded-lg object-cover"
           />
@@ -210,9 +175,7 @@ function BlockRenderer({ block }: { block: ContentBlock }) {
     }
 
     case "GALLERY": {
-      const media = Array.isArray(content.media)
-        ? content.media
-        : [];
+      const media = Array.isArray(content.media) ? content.media : [];
 
       return (
         <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
@@ -226,12 +189,8 @@ function BlockRenderer({ block }: { block: ContentBlock }) {
                     typeof item.url === "string"
                   ? item.url
                   : "";
-
             const url = safeMediaUrl(rawUrl);
-
-            if (!url) {
-              return null;
-            }
+            if (!url) return null;
 
             const altText =
               typeof item === "object" &&
@@ -258,23 +217,15 @@ function BlockRenderer({ block }: { block: ContentBlock }) {
 
     case "VIDEO": {
       const rawUrl =
-        typeof content.url === "string"
-          ? content.url
-          : "";
-
+        typeof content.url === "string" ? content.url : "";
       const url = safeMediaUrl(rawUrl);
-
-      if (!url) {
-        return null;
-      }
+      if (!url) return null;
 
       return (
         <div className={wrapperClass}>
-          {typeof content.caption === "string" &&
-            content.caption && (
-              <p className="mb-2">{content.caption}</p>
-            )}
-
+          {typeof content.caption === "string" && content.caption ? (
+            <p className="mb-2">{content.caption}</p>
+          ) : null}
           <video
             controls
             preload="metadata"
@@ -291,98 +242,42 @@ function BlockRenderer({ block }: { block: ContentBlock }) {
         : [];
 
       return (
-        <div className={`${wrapperClass} space-y-2`}>
+        <div className={wrapperClass + " space-y-2"}>
           {items.map((item) => (
-            <details
-              key={item.id}
-              className="rounded-lg border p-4"
-            >
+            <details key={item.id} className="rounded-lg border p-4">
               <summary className="cursor-pointer font-medium">
                 {item.label}
               </summary>
-
-              <p className="mt-2 whitespace-pre-wrap">
-                {item.value}
-              </p>
+              <p className="mt-2 whitespace-pre-wrap">{item.value}</p>
             </details>
           ))}
         </div>
       );
     }
 
-    case "PRODUCT_COLLECTION": {
-      const slug = typeof content.collectionSlug === "string"
-        ? content.collectionSlug
-        : "";
-      if (!slug) return null;
-
-      const title = typeof content.title === "string"
-        ? content.title
-        : undefined;
-      const rawLimit = typeof content.limit === "number" && Number.isFinite(content.limit)
-        ? Math.floor(content.limit)
-        : 8;
-      const limit = Math.min(24, Math.max(1, rawLimit));
-
-      return (
-        <PublicProductCollectionBlock
-          slug={slug}
-          title={title}
-          limit={limit}
-        />
-      );
-    }
-
-    case "SPACER": {
-      const rawHeight =
-        typeof content.height === "number" &&
-        Number.isFinite(content.height)
-          ? content.height
-          : 32;
-
-      const height = Math.min(
-        Math.max(rawHeight, 0),
-        500,
-      );
-
-      return (
-        <div
-          aria-hidden="true"
-          style={{ height }}
-        />
-      );
-    }
-
+    // Product collections and spacers are intentionally not handled by this
+    // legacy renderer. Public pages now own their section composition.
     default:
       return null;
   }
 }
 
-function SectionRenderer({
-  section,
-}: {
-  section: CmsSection;
-}) {
+function SectionRenderer({ section }: { section: CmsSection }) {
   if (!section.isVisible) {
     return null;
   }
 
   const rawColumns = section.settings.columns ?? 1;
-
   const columns =
-    typeof rawColumns === "number" &&
-    Number.isFinite(rawColumns)
+    typeof rawColumns === "number" && Number.isFinite(rawColumns)
       ? Math.min(Math.max(Math.floor(rawColumns), 1), 4)
       : 1;
-
-  const padding =
-    PADDING[section.settings.padding ?? "medium"];
-
+  const padding = PADDING[section.settings.padding ?? "medium"];
   const background = section.settings.background;
 
   return (
     <section
-      className={`px-4 md:px-8 ${padding}`}
+      className={"px-4 md:px-8 " + padding}
       style={
         background && background !== "transparent"
           ? { backgroundColor: background }
@@ -392,7 +287,7 @@ function SectionRenderer({
       <div
         className="mx-auto grid max-w-7xl gap-6"
         style={{
-          gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+          gridTemplateColumns: "repeat(" + columns + ", minmax(0, 1fr))",
         }}
       >
         {[...section.blocks]
@@ -407,9 +302,7 @@ function SectionRenderer({
   );
 }
 
-export default function CmsSectionsRenderer({
-  page,
-}: Props) {
+export default function CmsSectionsRenderer({ page }: Props) {
   const sections = [...page.sections].sort(
     (a, b) => a.sortOrder - b.sortOrder,
   );
@@ -417,10 +310,7 @@ export default function CmsSectionsRenderer({
   return (
     <main>
       {sections.map((section) => (
-        <SectionRenderer
-          key={section.id}
-          section={section}
-        />
+        <SectionRenderer key={section.id} section={section} />
       ))}
     </main>
   );

@@ -2,7 +2,6 @@ import Image from "next/image";
 import type { AccordionItem, ContentBlock } from "@/type/cms";
 import { safeLinkUrl, safeMediaUrl } from "@/lib/safe-url";
 import { renderLexical } from "./lexical-renderer";
-import { PublicProductCollectionBlock } from "./public-product-collection-block";
 
 function isAccordionItem(value: unknown): value is AccordionItem {
   return typeof value === "object" && value !== null &&
@@ -18,7 +17,10 @@ function mediaUrl(value: unknown): string {
   return "";
 }
 
-/** Shared low-level CMS block renderer; page layouts remain page-specific. */
+/**
+ * Legacy generic CMS block renderer.
+ * Dedicated public pages no longer import this component.
+ */
 export default function CmsContentBlock({ block }: { block: ContentBlock }) {
   if (!block.isVisible) return null;
   const content = block.content;
@@ -26,7 +28,7 @@ export default function CmsContentBlock({ block }: { block: ContentBlock }) {
   const alignment = block.settings.alignment ?? "left";
   const widthClass = width === "narrow" ? "max-w-2xl" : width === "wide" ? "max-w-6xl" : "max-w-none";
   const alignClass = alignment === "center" ? "text-center" : alignment === "right" ? "text-right" : "text-left";
-  const wrapperClass = `mx-auto w-full ${widthClass} ${alignClass}`;
+  const wrapperClass = "mx-auto w-full " + widthClass + " " + alignClass;
 
   switch (block.type) {
     case "RICH_TEXT": {
@@ -38,8 +40,9 @@ export default function CmsContentBlock({ block }: { block: ContentBlock }) {
     case "BULLET_LIST":
     case "CHECKLIST": {
       const items = Array.isArray(content.items) ? content.items.filter((item): item is string => typeof item === "string" && item.length > 0) : [];
-      return <ul className={`${wrapperClass} space-y-2 ${block.type === "BULLET_LIST" ? "list-disc pl-6" : ""}`}>
-        {items.map((item, index) => <li key={`${index}-${item}`}>{block.type === "CHECKLIST" ? "✓ " : ""}{item}</li>)}
+      const listClass = block.type === "BULLET_LIST" ? "list-disc pl-6" : "";
+      return <ul className={wrapperClass + " space-y-2 " + listClass}>
+        {items.map((item, index) => <li key={String(index) + "-" + item}>{block.type === "CHECKLIST" ? "✓ " : ""}{item}</li>)}
       </ul>;
     }
     case "BUTTONS": {
@@ -73,14 +76,7 @@ export default function CmsContentBlock({ block }: { block: ContentBlock }) {
     }
     case "ACCORDION": {
       const items = Array.isArray(content.items) ? content.items.filter(isAccordionItem) : [];
-      return <div className={`${wrapperClass} space-y-3`}>{items.map(item => <details key={item.id} className="rounded-xl border bg-card p-5"><summary className="cursor-pointer font-semibold">{item.label}</summary><p className="mt-3 whitespace-pre-wrap leading-7 text-muted-foreground">{item.value}</p></details>)}</div>;
-    }
-    case "PRODUCT_COLLECTION": {
-      const slug = typeof content.collectionSlug === "string" ? content.collectionSlug : "";
-      if (!slug) return null;
-      const title = typeof content.title === "string" ? content.title : undefined;
-      const rawLimit = typeof content.limit === "number" && Number.isFinite(content.limit) ? Math.floor(content.limit) : 8;
-      return <PublicProductCollectionBlock slug={slug} title={title} limit={Math.min(24, Math.max(1, rawLimit))} />;
+      return <div className={wrapperClass + " space-y-3"}>{items.map(item => <details key={item.id} className="rounded-xl border bg-card p-5"><summary className="cursor-pointer font-semibold">{item.label}</summary><p className="mt-3 whitespace-pre-wrap leading-7 text-muted-foreground">{item.value}</p></details>)}</div>;
     }
     case "SPACER": {
       const raw = typeof content.height === "number" && Number.isFinite(content.height) ? content.height : 32;
