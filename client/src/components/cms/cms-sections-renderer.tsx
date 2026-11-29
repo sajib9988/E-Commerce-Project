@@ -407,7 +407,7 @@ function SectionRenderer({
   );
 }
 
-export default function PublicPageRenderer({
+export default function CmsSectionsRenderer({
   page,
 }: Props) {
   const sections = [...page.sections].sort(

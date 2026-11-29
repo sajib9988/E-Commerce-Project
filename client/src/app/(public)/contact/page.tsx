@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { getPageBySlug } from "@/service/cms.service";
-import PublicPageRenderer from "@/components/cms/public-page-renderer";
+import ContactPageContent from "@/components/cms/pages/contact-page";
 
 export const metadata: Metadata = {
   title: "Contact Us",
@@ -17,5 +17,5 @@ export default async function ContactPage() {
     notFound();
   }
 
-  return <PublicPageRenderer page={page} />;
+  return <ContactPageContent page={page} />;
 }
