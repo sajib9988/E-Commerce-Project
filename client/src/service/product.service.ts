@@ -272,3 +272,39 @@ export const archiveTemplateSize = async (id: string, sizeId: string) => {
 
   return result;
 };
+
+
+export type FeaturedProduct = {
+  id: string;
+  slug?: string | null;
+  name: string;
+  imageUrl?: string | null;
+  regularPrice?: string | number | null;
+  salePrice?: string | number | null;
+  apliiqDesigns?: Array<{ mockupUrl?: string | null }>;
+};
+
+export async function getFeaturedProducts(limit = 8): Promise<FeaturedProduct[]> {
+  const result = await getProducts({
+    limit,
+    sortBy: "createdAt",
+    sortOrder: "desc",
+  });
+
+  if (isApiError(result)) return [];
+
+  if (Array.isArray(result)) {
+    return result as FeaturedProduct[];
+  }
+
+  if (
+    typeof result === "object" &&
+    result !== null &&
+    "items" in result &&
+    Array.isArray(result.items)
+  ) {
+    return result.items as FeaturedProduct[];
+  }
+
+  return [];
+}
