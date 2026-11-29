@@ -7,7 +7,7 @@ import { getPageBySlug } from "@/service/cms.service";
 import PublicPageRenderer from "@/components/cms/public-page-renderer";
 
 export default async function HomePage() {
-  const page = await getPageBySlug("home");
+  const page = await getPageBySlug("home-page");
 
   if (!("id" in page)) {
     notFound();

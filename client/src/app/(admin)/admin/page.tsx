@@ -1,4 +1,4 @@
-
+export const instant = false
 
 import Link from "next/link";
 import { ArrowRight, ClipboardList, CreditCard, Package, Percent, Star } from "lucide-react";

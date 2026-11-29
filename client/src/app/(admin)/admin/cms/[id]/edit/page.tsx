@@ -1,3 +1,4 @@
+export const instant = false
 import { notFound } from "next/navigation";
 import { CmsPageWorkflow } from "@/components/cms/cms-page-workflow";
 import { getPageById, updatePage, publishPage } from "@/service/cms.service";
