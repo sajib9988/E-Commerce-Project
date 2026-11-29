@@ -23,6 +23,12 @@ export class ReviewsController {
     return this.reviews.findApproved(productId, Number(page) || 1, Number(limit) || 20);
   }
 
+  @Public()
+  @Get('reviews/featured')
+  findFeaturedApproved(@Query('limit') limit?: string) {
+    return this.reviews.findFeaturedApproved(Number(limit) || 8);
+  }
+
   @Get('reviews/me')
   findOwn(@CurrentUser() user: AuthTokenPayload) {
     return this.reviews.findOwn(user.sub);

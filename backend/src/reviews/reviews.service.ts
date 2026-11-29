@@ -36,6 +36,24 @@ export class ReviewsService {
     });
   }
 
+  findFeaturedApproved(limit = 8) {
+    const take = Math.min(Math.max(limit, 1), 24);
+    return this.prisma.productReview.findMany({
+      where: { status: 'APPROVED' },
+      select: {
+        id: true,
+        rating: true,
+        title: true,
+        body: true,
+        createdAt: true,
+        user: { select: { name: true } },
+        product: { select: { name: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+      take,
+    });
+  }
+
   findOwn(userId: string) {
     return this.prisma.productReview.findMany({
       where: { userId },
