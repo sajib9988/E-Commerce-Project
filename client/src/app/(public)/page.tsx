@@ -6,7 +6,7 @@ import PublicPageRenderer from "@/components/cms/public-page-renderer";
 export default async function HomePage() {
   const page = await getPageBySlug("home");
 
-  if ("success" in page && page.success === false) {
+  if (!("id" in page)) {
     notFound();
   }
 
