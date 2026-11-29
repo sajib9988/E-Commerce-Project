@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default async function AboutPage() {
   const page = await getPageBySlug("about");
 
-  if ("success" in page && page.success === false) {
+  if (!("id" in page)) {
     notFound();
   }
 
