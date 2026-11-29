@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { getPageBySlug } from "@/service/cms.service";
-import PublicPageRenderer from "@/components/cms/public-page-renderer";
+import FaqPage from "@/components/cms/pages/faq-page";
 
 export const metadata: Metadata = {
   title: "Frequently Asked Questions",
@@ -16,5 +16,5 @@ export default async function FaqPage() {
     notFound();
   }
 
-  return <PublicPageRenderer page={page} />;
+  return <FaqPage page={page} />;
 }
