@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { useCartStore } from "@/providers/cart-store-provider";
 import { selectCartSubtotal } from "@/store/cart.store";
 import { createCheckoutSession, createPendingOrder } from "@/service/checkout.service";
+import { StripePaymentForm } from "@/components/checkout/stripe-payment-form";
 
 type ApiError = { success: false; message: string; statusCode?: number };
 type UnknownRecord = Record<string, unknown>;
@@ -72,6 +73,7 @@ export function CheckoutPageClient() {
   const [couponCode, setCouponCode] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [paymentClientSecret, setPaymentClientSecret] = useState<string | null>(null);
   const idempotencyKey = useRef<{ signature: string; key: string } | null>(null);
 
   function updateField(field: keyof AddressFields, value: string) {
@@ -143,12 +145,12 @@ export function CheckoutPageClient() {
         return;
       }
 
-      if (!paymentResult.checkoutUrl) {
-        setErrorMessage("Stripe checkout URL was not returned by the server.");
+      if (!paymentResult.clientSecret) {
+        setErrorMessage("Stripe payment client secret was not returned by the server.");
         return;
       }
 
-      window.location.assign(paymentResult.checkoutUrl);
+      setPaymentClientSecret(paymentResult.clientSecret);
     } catch {
       setErrorMessage("Unable to start checkout. Please try again.");
     } finally {
@@ -178,10 +180,11 @@ export function CheckoutPageClient() {
       <div className="mt-7 border-b border-stone-200 pb-6">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-stone-500">Almost yours</p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight text-stone-950 sm:text-4xl">Checkout</h1>
-        <p className="mt-2 text-sm text-stone-600">Enter your shipping details. You’ll complete payment securely on Stripe.</p>
+        <p className="mt-2 text-sm text-stone-600">Enter your shipping details, then choose an available payment method securely powered by Stripe.</p>
       </div>
 
       <div className="grid gap-10 py-8 lg:grid-cols-[1fr_360px]">
+        <div className="space-y-8">
         <form id="checkout-form" onSubmit={handleSubmit} className="space-y-8">
           <section className="space-y-4">
             <div>
@@ -223,10 +226,21 @@ export function CheckoutPageClient() {
           </div>
 
           {errorMessage && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{errorMessage}</p>}
-          <Button type="submit" disabled={isSubmitting || items.length === 0} className="h-12 w-full rounded-full text-sm sm:w-auto sm:min-w-64">
-            {isSubmitting ? "Preparing secure checkout..." : <><LockKeyhole size={16} /> Continue to secure payment</>}
+          <Button type="submit" disabled={isSubmitting || items.length === 0 || Boolean(paymentClientSecret)} className="h-12 w-full rounded-full text-sm sm:w-auto sm:min-w-64">
+            {isSubmitting ? "Preparing secure checkout..." : <><LockKeyhole size={16} /> Continue to payment methods</>}
           </Button>
         </form>
+
+        {paymentClientSecret ? (
+          <section className="space-y-4 rounded-2xl border border-stone-200 bg-white p-4 sm:p-6">
+            <div>
+              <h2 className="text-lg font-semibold text-stone-950">Payment method</h2>
+              <p className="mt-1 text-sm text-stone-500">Choose an available wallet or pay with your card. Payment is securely processed by Stripe.</p>
+            </div>
+            <StripePaymentForm clientSecret={paymentClientSecret} />
+          </section>
+        ) : null}
+      </div>
 
         <aside className="h-fit rounded-2xl border border-stone-200 bg-stone-50 p-5 sm:p-6">
           <h2 className="text-lg font-semibold text-stone-950">Order summary</h2>

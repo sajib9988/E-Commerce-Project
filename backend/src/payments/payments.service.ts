@@ -88,7 +88,7 @@ export class PaymentsService {
         );
       }
 
-      if (currentSession.status === 'open' && currentSession.url) {
+      if (currentSession.status === 'open' && currentSession.client_secret) {
         if (currentSession.expires_at) {
           const existingExpiry = new Date(currentSession.expires_at * 1000);
           const [, reservationSync] = await this.prisma.$transaction([
@@ -105,7 +105,7 @@ export class PaymentsService {
             throw new ConflictException('Stock reservation is no longer active; contact support before paying.');
           }
         }
-        return { checkoutUrl: currentSession.url, orderId: order.id };
+        return { clientSecret: currentSession.client_secret, orderId: order.id };
       }
       if (currentSession.status === 'complete') {
         throw new ConflictException(
@@ -169,8 +169,8 @@ export class PaymentsService {
       const amount = this.toMinorUnits(order.totalAmount);
       const session = await this.stripe.checkout.sessions.create(
         {
+          ui_mode: 'custom',
           mode: 'payment',
-          payment_method_types: ['card'],
           expires_at: Math.floor(sessionExpiresAt.getTime() / 1000),
           line_items: [
             {
@@ -190,14 +190,13 @@ export class PaymentsService {
             orderId: order.id,
             paymentAttemptId: attempt.id,
           },
-          success_url: `${this.frontendUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
-          cancel_url: `${this.frontendUrl}/checkout/cancel?orderId=${encodeURIComponent(order.id)}`,
+          return_url: `${this.frontendUrl}/account/orders?payment=processing&session_id={CHECKOUT_SESSION_ID}`,
         },
         { idempotencyKey: `checkout-attempt:${attempt.id}` },
       );
 
-      if (!session.url) {
-        throw new Error('Stripe did not return a Checkout URL');
+      if (!session.client_secret) {
+        throw new Error('Stripe did not return a Checkout Session client secret');
       }
 
       await this.prisma.paymentAttempt.update({
@@ -205,7 +204,7 @@ export class PaymentsService {
         data: { stripeCheckoutSessionId: session.id },
       });
 
-      return { checkoutUrl: session.url, orderId: order.id };
+      return { clientSecret: session.client_secret, orderId: order.id };
     } catch {
       // Keep the attempt CREATED if Stripe's response was ambiguous. Reusing its
       // idempotency key is safer than marking it failed and creating a new session.

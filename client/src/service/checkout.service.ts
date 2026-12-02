@@ -33,7 +33,7 @@ export const createPendingOrder = async (data: CreateOrderInput) => {
 };
 
 export const createCheckoutSession = async (orderId: string) => {
-  return request<{ checkoutUrl?: string; orderId?: string }>(
+  return request<{ clientSecret?: string; orderId?: string }>(
     "payments/checkout",
     { orderId },
   );
