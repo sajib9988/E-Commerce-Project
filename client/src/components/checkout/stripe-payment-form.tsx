@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type ComponentProps, type FormEvent } from "react";
 import {
   CheckoutElementsProvider,
   ExpressCheckoutElement,
@@ -77,7 +77,7 @@ function CheckoutPaymentForm() {
   }
 
   async function handleExpressCheckoutConfirm(event: Parameters<
-    NonNullable<React.ComponentProps<typeof ExpressCheckoutElement>["onConfirm"]>
+    NonNullable<ComponentProps<typeof ExpressCheckoutElement>["onConfirm"]>
   >[0]) {
     if (result.type !== "success" || isSubmitting) {
       return;
