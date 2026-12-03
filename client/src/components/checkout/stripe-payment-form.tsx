@@ -116,9 +116,24 @@ function CheckoutPaymentForm() {
         <ExpressCheckoutElement
           options={{
             buttonHeight: 48,
+            buttonTheme: {
+              applePay: "black",
+              googlePay: "black",
+            },
             buttonType: {
               applePay: "check-out",
               googlePay: "checkout",
+            },
+            layout: {
+              maxColumns: 2,
+              maxRows: 1,
+              overflow: "auto",
+            },
+            // An empty order keeps Stripe's default dynamic payment-method ordering.
+            paymentMethodOrder: [],
+            paymentMethods: {
+              applePay: "auto",
+              googlePay: "auto",
             },
           }}
           onConfirm={handleExpressCheckoutConfirm}
