@@ -169,9 +169,8 @@ export class PaymentsService {
       const amount = this.toMinorUnits(order.totalAmount);
       const session = await this.stripe.checkout.sessions.create(
         {
-          ui_mode: 'custom',
+          ui_mode: 'elements',
           mode: 'payment',
-          payment_method_types: ['card'],
           expires_at: Math.floor(sessionExpiresAt.getTime() / 1000),
           line_items: [
             {
