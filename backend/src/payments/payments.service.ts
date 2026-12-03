@@ -171,6 +171,7 @@ export class PaymentsService {
         {
           ui_mode: 'custom',
           mode: 'payment',
+          payment_method_types: ['card'],
           expires_at: Math.floor(sessionExpiresAt.getTime() / 1000),
           line_items: [
             {
