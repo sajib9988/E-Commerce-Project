@@ -174,9 +174,15 @@ export function CheckoutPageClient() {
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
-      <Link href="/cart" className="inline-flex items-center gap-2 text-sm text-stone-500 hover:text-stone-950">
-        <ArrowLeft size={16} /> Back to cart
-      </Link>
+      {paymentClientSecret ? (
+        <p className="inline-flex items-center gap-2 text-sm text-stone-500">
+          <LockKeyhole size={16} /> Checkout details locked while payment is active
+        </p>
+      ) : (
+        <Link href="/cart" className="inline-flex items-center gap-2 text-sm text-stone-500 hover:text-stone-950">
+          <ArrowLeft size={16} /> Back to cart
+        </Link>
+      )}
       <div className="mt-7 border-b border-stone-200 pb-6">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-stone-500">Almost yours</p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight text-stone-950 sm:text-4xl">Checkout</h1>
@@ -192,10 +198,10 @@ export function CheckoutPageClient() {
               <p className="mt-1 text-sm text-stone-500">We’ll use this email for your order updates.</p>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="First name" value={address.firstName} onChange={(value) => updateField("firstName", value)} required autoComplete="given-name" />
-              <Field label="Last name" value={address.lastName} onChange={(value) => updateField("lastName", value)} required autoComplete="family-name" />
-              <Field label="Email address" type="email" value={address.email} onChange={(value) => updateField("email", value)} required autoComplete="email" className="sm:col-span-2" />
-              <Field label="Phone number" type="tel" value={address.phone} onChange={(value) => updateField("phone", value)} required autoComplete="tel" className="sm:col-span-2" />
+              <Field label="First name" value={address.firstName} onChange={(value) => updateField("firstName", value)} required autoComplete="given-name"  disabled={Boolean(paymentClientSecret)} />
+              <Field label="Last name" value={address.lastName} onChange={(value) => updateField("lastName", value)} required autoComplete="family-name"  disabled={Boolean(paymentClientSecret)} />
+              <Field label="Email address" type="email" value={address.email} onChange={(value) => updateField("email", value)} required autoComplete="email" className="sm:col-span-2"  disabled={Boolean(paymentClientSecret)} />
+              <Field label="Phone number" type="tel" value={address.phone} onChange={(value) => updateField("phone", value)} required autoComplete="tel" className="sm:col-span-2"  disabled={Boolean(paymentClientSecret)} />
             </div>
           </section>
 
@@ -205,18 +211,18 @@ export function CheckoutPageClient() {
               <p className="mt-1 text-sm text-stone-500">Enter the address where your order should be delivered.</p>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Address line 1" value={address.addressLine1} onChange={(value) => updateField("addressLine1", value)} required autoComplete="address-line1" className="sm:col-span-2" />
-              <Field label="Apartment, suite, etc. (optional)" value={address.addressLine2} onChange={(value) => updateField("addressLine2", value)} autoComplete="address-line2" className="sm:col-span-2" />
-              <Field label="City" value={address.city} onChange={(value) => updateField("city", value)} required autoComplete="address-level2" />
-              <Field label="State" value={address.state} onChange={(value) => updateField("state", value)} required autoComplete="address-level1" />
-              <Field label="ZIP / Postal code" value={address.postalCode} onChange={(value) => updateField("postalCode", value)} required autoComplete="postal-code" />
+              <Field label="Address line 1" value={address.addressLine1} onChange={(value) => updateField("addressLine1", value)} required autoComplete="address-line1" className="sm:col-span-2"  disabled={Boolean(paymentClientSecret)} />
+              <Field label="Apartment, suite, etc. (optional)" value={address.addressLine2} onChange={(value) => updateField("addressLine2", value)} autoComplete="address-line2" className="sm:col-span-2"  disabled={Boolean(paymentClientSecret)} />
+              <Field label="City" value={address.city} onChange={(value) => updateField("city", value)} required autoComplete="address-level2"  disabled={Boolean(paymentClientSecret)} />
+              <Field label="State" value={address.state} onChange={(value) => updateField("state", value)} required autoComplete="address-level1"  disabled={Boolean(paymentClientSecret)} />
+              <Field label="ZIP / Postal code" value={address.postalCode} onChange={(value) => updateField("postalCode", value)} required autoComplete="postal-code"  disabled={Boolean(paymentClientSecret)} />
               <Field label="Country" value={address.country} onChange={(value) => updateField("country", value)} required autoComplete="country-name" disabled />
             </div>
           </section>
 
           <section className="space-y-3 border-t border-stone-200 pt-7">
             <label htmlFor="coupon" className="text-sm font-medium text-stone-900">Discount code <span className="font-normal text-stone-400">(optional)</span></label>
-            <Input id="coupon" value={couponCode} onChange={(event) => setCouponCode(event.target.value)} placeholder="Enter coupon code" className="h-11 max-w-sm rounded-xl bg-white px-3" />
+            <Input id="coupon" value={couponCode} onChange={(event) => setCouponCode(event.target.value)} placeholder="Enter coupon code" className="h-11 max-w-sm rounded-xl bg-white px-3" disabled={Boolean(paymentClientSecret)} />
             <p className="text-xs text-stone-500">The server validates coupon eligibility and discount during order creation.</p>
           </section>
 
