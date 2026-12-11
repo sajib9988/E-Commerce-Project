@@ -1,3 +1,5 @@
+export const instant = false;
+
 import { getAdminProducts } from "@/service/product.service";
 import { getAdminRows } from "@/components/admin/admin-resource-page";
 import { AdminProductsClient } from "@/components/admin/admin-products-client";

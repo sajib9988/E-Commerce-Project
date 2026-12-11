@@ -174,6 +174,7 @@ export function AdminProductsClient({
                   <td className="px-5 py-4">
                     <div className="flex justify-end gap-2">
                       <Button
+                       nativeButton={false}
                         render={
                           <Link href={`/admin/products/${product.id}/edit`} />
                         }

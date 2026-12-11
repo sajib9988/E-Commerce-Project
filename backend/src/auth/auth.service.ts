@@ -90,8 +90,7 @@ export class AuthService {
 
       await this.issueAndSendOtp(user.id, user.email, 'verify-email');
     } catch (error) {
-      // A concurrent registration can win the unique-email race. Return the
-      // same neutral response rather than leaking the winner's account state.
+    
       if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')) {
         throw error;
       }
@@ -103,28 +102,40 @@ export class AuthService {
     };
   }
 
-  async login(dto: LoginDto) {
-    const email = dto.email.trim().toLowerCase();
-    const user = await this.prisma.user.findUnique({ where: { email } });
-    if (!user || !(await comparePassword(dto.password, user.password))) {
-      throw new UnauthorizedException('Invalid email or password');
-    }
-    if (!user.emailVerified) {
-      throw new ForbiddenException('Please verify your email before logging in');
-    }
 
-    if (user.role === UserRole.USER) {
-      return this.issueSessionTokens(user);
-    }
+async login(dto: LoginDto) {
+  const email = dto.email.trim().toLowerCase();
 
-    await this.issueAndSendOtp(user.id, user.email, 'login');
-    const challengeToken = this.signToken(
-      { sub: user.id, email: user.email, name: user.name, role: user.role },
-      'otp-challenge',
-      CHALLENGE_TOKEN_TTL_SECONDS,
-    );
-    return { challengeToken, requiresOtp: true };
+  const user = await this.prisma.user.findUnique({
+    where: { email },
+  });
+
+  if (!user || !(await comparePassword(dto.password, user.password))) {
+    throw new UnauthorizedException('Invalid email or password');
   }
+
+  // Email verification temporarily disabled for testing.
+  // if (!user.emailVerified) {
+  //   throw new ForbiddenException('Please verify your email before logging in');
+  // }
+
+  // Admin and Super Admin OTP temporarily disabled.
+  // if (user.role !== UserRole.USER) {
+  //   await this.issueAndSendOtp(user.id, user.email, 'login');
+  //
+  //   const challengeToken = this.signToken(
+  //     { sub: user.id, email: user.email, name: user.name, role: user.role },
+  //     'otp-challenge',
+  //     CHALLENGE_TOKEN_TTL_SECONDS,
+  //   );
+  //
+  //   return { challengeToken, requiresOtp: true };
+  // }
+
+  // Direct login for all user roles.
+  return this.issueSessionTokens(user);
+}
+
 
   async verifyEmail(dto: VerifyEmailDto) {
     const email = dto.email.trim().toLowerCase();

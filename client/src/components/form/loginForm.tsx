@@ -108,15 +108,15 @@ export default function LoginForm() {
         return;
       }
 
-      if (result.data?.requiresOtp && result.data?.challengeToken) {
-        setChallengeToken(result.data.challengeToken);
-        setAdminOtp("");
-        setStep("admin-otp");
+      // if (result.data?.requiresOtp && result.data?.challengeToken) {
+      //   setChallengeToken(result.data.challengeToken);
+      //   setAdminOtp("");
+      //   setStep("admin-otp");
 
-        toast.success("A login code has been sent to your email.");
+      //   toast.success("A login code has been sent to your email.");
 
-        return;
-      }
+      //   return;
+      // }
 
       toast.success("Login successful");
 

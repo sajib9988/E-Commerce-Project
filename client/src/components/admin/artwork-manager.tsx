@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState,  } from "react";
 import { toast } from "react-hot-toast";
 import { createApliiqArtwork, registerProductImageAsApliiqArtwork } from "@/service/admin.service";
 
@@ -20,7 +20,17 @@ export function ArtworkManager({ productId, productImageUrl, artworks }: {
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function upload(event: FormEvent<HTMLFormElement>) {
+  async function upload() {
+
+    if (!name.trim()) {
+    toast.error("Please enter artwork name");
+    return;
+  }
+
+  if (!file) {
+    toast.error("Please select an image");
+    return;
+  }
     event.preventDefault();
     if (!file) { toast.error("Choose a print-ready artwork image."); return; }
     const data = new FormData();
@@ -70,7 +80,7 @@ export function ArtworkManager({ productId, productImageUrl, artworks }: {
         </div>
       </div>)}
     </div> : <p className="mb-4 rounded-lg bg-slate-50 p-3 text-sm text-slate-500">No artwork has been added to this product yet.</p>}
-    <form onSubmit={upload} className="grid gap-3">
+    <div onSubmit={upload} className="grid gap-3">
       <label className="grid gap-1 text-sm font-medium text-slate-700">Artwork name
         <input value={name} onChange={(event) => setName(event.target.value)} required maxLength={50} placeholder="e.g. Mountain sunset illustration" className="h-10 rounded-lg border border-slate-200 px-3" />
       </label>
@@ -83,7 +93,7 @@ export function ArtworkManager({ productId, productImageUrl, artworks }: {
         <input type="file" accept="image/*" onChange={(event) => setFile(event.target.files?.[0] ?? null)} className="block w-full rounded-lg border border-slate-200 p-2 text-sm" />
       </label>
       <button type="submit" disabled={busy || !file} className="h-10 rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white disabled:opacity-50">{busy ? "Uploading…" : "Upload artwork to Apliiq"}</button>
-    </form>
+    </div>
     {productImageUrl && <button type="button" disabled={busy} onClick={registerProductImage} className="mt-3 h-10 w-full rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-700 disabled:opacity-50">
       Use product image as artwork
     </button>}

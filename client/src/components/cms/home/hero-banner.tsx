@@ -75,7 +75,7 @@ export default function HeroBanner({ page }: { page: CmsPage }) {
   return (
     <section
       aria-label="Homepage hero"
-      className="relative isolate flex min-h-[520px] items-center overflow-hidden bg-slate-950 md:min-h-[640px]"
+      className="relative isolate flex min-h-[360px] items-center overflow-hidden bg-slate-950 md:min-h-[440px]"
     >
       {imageUrl ? (
         <Image
