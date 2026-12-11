@@ -1,3 +1,5 @@
+export const instant = false
+
 import { notFound } from "next/navigation";
 import { getCategories } from "@/service/admin.service";
 import { getAdminCollections } from "@/service/collection.service";

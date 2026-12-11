@@ -31,7 +31,7 @@ export function ArtworkManager({ productId, productImageUrl, artworks }: {
     toast.error("Please select an image");
     return;
   }
-    event.preventDefault();
+  
     if (!file) { toast.error("Choose a print-ready artwork image."); return; }
     const data = new FormData();
     data.append("name", name.trim());
