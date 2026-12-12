@@ -300,6 +300,12 @@ export class PaymentsService {
         {
           ui_mode: 'elements',
           mode: 'payment',
+          // Keep card + wallet payments; exclude buy-now-pay-later methods.
+          excluded_payment_method_types: [
+            'affirm',
+            'afterpay_clearpay',
+            'klarna',
+          ],
           expires_at: Math.floor(
             sessionExpiresAt.getTime() / 1000,
           ),
