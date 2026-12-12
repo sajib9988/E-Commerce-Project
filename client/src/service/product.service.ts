@@ -282,6 +282,9 @@ export type FeaturedProduct = {
   regularPrice?: string | number | null;
   salePrice?: string | number | null;
   apliiqDesigns?: Array<{ mockupUrl?: string | null }>;
+  stockQuantity?: number;
+  category?: { name: string } | null;
+  variants?: Array<{ id: string; sku: string; regularPrice: string | number; salePrice?: string | number | null; stockQuantity: number; colorName?: string | null; size?: { label: string } | null }>;
 };
 
 export async function getFeaturedProducts(limit = 8): Promise<FeaturedProduct[]> {
