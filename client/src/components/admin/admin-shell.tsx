@@ -34,6 +34,7 @@ import {
 } from "lucide-react";
 
 import { logoutUser } from "@/service/auth.service";
+import { Toaster } from "react-hot-toast";
 
 const navigation = [
   { label: "Overview", href: "/admin", icon: LayoutDashboard },
@@ -147,6 +148,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="admin-theme min-h-screen bg-[#f4f5fb] text-slate-900">
+      <Toaster position="top-right" toastOptions={{ duration: 4000 }} />
       {/* Desktop Sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[252px] flex-col border-r border-slate-200 bg-white px-4 py-5 lg:flex">
         <Link href="/admin" className="mb-8 flex items-center gap-3 px-2">
