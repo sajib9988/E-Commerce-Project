@@ -300,10 +300,6 @@ export class PaymentsService {
         {
           ui_mode: 'elements',
           mode: 'payment',
-          // Explicit allowlist: card + Amazon Pay. Apple Pay and Google Pay
-          // are wallet options rendered by ExpressCheckoutElement on the client.
-          // This prevents other Dashboard-enabled methods from appearing.
-          allowed_payment_method_types: ['card', 'amazon_pay'],
           expires_at: Math.floor(
             sessionExpiresAt.getTime() / 1000,
           ),
