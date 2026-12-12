@@ -32,7 +32,7 @@ export default async function EditAdminProductPage({
     id: string; name: string; description?: string | null; regularPrice: number | string;
     salePrice?: number | string | null; brand?: string | null; sku?: string | null;
     apliiqDesignSku?: string | null; stockQuantity?: number; isActive?: boolean;
-    categoryId: string; subcategoryId: string; imageUrl?: string | null; sizes?: string[];
+    categoryId: string; subcategoryId: string; imageUrl?: string | null; images?: Array<{ id: string; url: string; isPrimary: boolean; sortOrder: number }>; sizes?: string[];
     collections?: Array<{ collectionId?: string; collection?: { id: string } }>;
   };
 

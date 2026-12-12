@@ -8,7 +8,7 @@ import { UpdateProductDto } from './dto/update-product.dto';
 function sanitizePublicProduct(product: any) {
   const publicProduct = { ...product };
   delete publicProduct.imagePublicId;
-  publicProduct.images = product.images ?? [];
+  publicProduct.images = (product.images ?? []).map((image: any) => { const { publicId, ...safeImage } = image; return safeImage; });
   delete publicProduct.apliiqDesignSku;
 
   return {
@@ -115,7 +115,7 @@ export class ProductsService {
       this.prisma.product.findMany({
         where, orderBy, skip: (page - 1) * limit, take: limit,
         include: { category: true, subcategory: true, variants: { include: { size: true } },
-          collections: { include: { collection: true } }, artworks: { include: { placements: true } }, apliiqDesigns: true },
+          collections: { include: { collection: true } }, artworks: { include: { placements: true } }, images: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }] }, apliiqDesigns: true },
       }),
       this.prisma.product.count({ where }),
     ]);
@@ -130,6 +130,7 @@ export class ProductsService {
         variants: { where: { isActive: true }, include: { size: true } },
         collections: { include: { collection: true }, orderBy: { sortOrder: 'asc' } },
         artworks: { include: { placements: true }, orderBy: { isPrimary: 'desc' } },
+        images: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }] },
         apliiqDesigns: true,
       },
     });
@@ -191,10 +192,9 @@ export class ProductsService {
     try {
       return await this.prisma.product.create({
         data: {
-          name: dto.name.trim(), description: dto.description,
-          regularPrice: dto.regularPrice, salePrice: dto.salePrice ?? null,
-          brand: dto.brand, sizes: dto.sizes ?? [], sku: dto.sku?.trim() || null,
-          apliiqDesignSku: dto.apliiqDesignSku?.trim() || null,
+          name: dto.name.trim(), description: dto.description, regularPrice: dto.regularPrice,
+          salePrice: dto.salePrice ?? null, brand: dto.brand, sizes: dto.sizes ?? [],
+          sku: dto.sku?.trim() || null, apliiqDesignSku: dto.apliiqDesignSku?.trim() || null,
           stockQuantity: dto.stockQuantity ?? 0, isActive: dto.isActive ?? true,
           categoryId: dto.categoryId, subcategoryId: dto.subcategoryId ?? null,
           imageUrl: uploaded[0].secure_url, imagePublicId: uploaded[0].public_id,
@@ -215,12 +215,9 @@ export class ProductsService {
     const categoryChanged = dto.categoryId !== undefined && dto.categoryId !== existing.categoryId;
     if (categoryChanged && dto.subcategoryId === undefined) throw new BadRequestException('Select a subcategory for the new category, or explicitly choose no subcategory');
     const subcategoryId = dto.subcategoryId !== undefined ? dto.subcategoryId : existing.subcategoryId;
-    if (dto.regularPrice !== undefined || dto.salePrice !== undefined) {
-      this.validatePrices(dto.regularPrice ?? Number(existing.regularPrice.toString()), dto.salePrice === undefined ? existing.salePrice?.toNumber() ?? null : dto.salePrice);
-    }
+    if (dto.regularPrice !== undefined || dto.salePrice !== undefined) this.validatePrices(dto.regularPrice ?? Number(existing.regularPrice.toString()), dto.salePrice === undefined ? existing.salePrice?.toNumber() ?? null : dto.salePrice);
     if (dto.categoryId !== undefined || dto.subcategoryId !== undefined) await this.validateCategory(categoryId, subcategoryId);
     if (dto.collectionIds !== undefined) await this.validateCollections(dto.collectionIds);
-
     const currentImages = existing.images ?? [];
     const removeIds = dto.removeImageIds ?? [];
     if (removeIds.some((imageId) => !currentImages.some((image: any) => image.id === imageId))) throw new BadRequestException('One or more image IDs do not belong to this product');
@@ -228,7 +225,6 @@ export class ProductsService {
     if (!remaining.length && !files.length) throw new BadRequestException('A product must keep at least one image');
     if (remaining.length + files.length > 10) throw new BadRequestException('A product can have at most 10 images');
     if (dto.primaryImageId && !remaining.some((image: any) => image.id === dto.primaryImageId)) throw new BadRequestException('Primary image must belong to this product and cannot be removed');
-
     const uploaded = await Promise.all(files.map((file) => this.cloudinaryService.uploadImage(file)));
     const primary = dto.primaryImageId ? remaining.find((image: any) => image.id === dto.primaryImageId) : remaining.find((image: any) => image.isPrimary) ?? remaining[0];
     const primaryUrl = primary?.url ?? uploaded[0]?.secure_url;

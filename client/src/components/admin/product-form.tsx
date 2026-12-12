@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -48,6 +48,7 @@ type ProductRecord = {
   categoryId: string;
   subcategoryId?: string | null;
   imageUrl?: string | null;
+  images?: Array<{ id: string; url: string; isPrimary: boolean; sortOrder: number }>;
   sizes?: string[];
   collections?: Array<{
     collectionId?: string;
@@ -171,10 +172,11 @@ export function ProductForm({
   const isEdit = Boolean(product);
 
   const [isLoading, setIsLoading] = useState(false);
-  const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState<string | null>(
-    product?.imageUrl ?? null,
-  );
+  const [imageFiles, setImageFiles] = useState<File[]>([]);
+  const [imagePreviews, setImagePreviews] = useState<string[]>([]);
+  const [removedImageIds, setRemovedImageIds] = useState<string[]>([]);
+  const [primaryImageId, setPrimaryImageId] = useState(product?.images?.find((image) => image.isPrimary)?.id ?? "");
+  const previewUrlsRef = useRef<string[]>([]);
 
   const form = useForm<ProductFormValues>({
     resolver: zodResolver(productSchema),
@@ -205,11 +207,7 @@ export function ProductForm({
     },
   });
 
-  useEffect(() => {
-    if (!imagePreview?.startsWith("blob:")) return;
-
-    return () => URL.revokeObjectURL(imagePreview);
-  }, [imagePreview]);
+  useEffect(() => () => previewUrlsRef.current.forEach((preview) => URL.revokeObjectURL(preview)), []);
 
   const selectedCategoryId = useWatch({
     control: form.control,
@@ -224,18 +222,32 @@ export function ProductForm({
     [categories, selectedCategoryId],
   );
 
-  function handleImageChange(file?: File) {
-    setImageFile(file ?? null);
+  function handleImageChange(files: FileList | null) {
+    const selected = Array.from(files ?? []);
+    const count = (product?.images?.length ?? (product?.imageUrl ? 1 : 0)) - removedImageIds.length + imageFiles.length;
+    if (count + selected.length > 10) { toast.error("A product can have at most 10 images."); return; }
+    const previews = selected.map((file) => URL.createObjectURL(file));
+    previewUrlsRef.current.push(...previews);
+    setImageFiles((current) => [...current, ...selected]);
+    setImagePreviews((current) => [...current, ...previews]);
+  }
 
-    if (file) {
-      setImagePreview(URL.createObjectURL(file));
-    } else {
-      setImagePreview(product?.imageUrl ?? null);
-    }
+  function removeExistingImage(id: string) {
+    setRemovedImageIds((current) => current.includes(id) ? current : [...current, id]);
+    if (primaryImageId === id) setPrimaryImageId("");
+  }
+
+  function removeNewImage(index: number) {
+    setImageFiles((current) => current.filter((_, i) => i !== index));
+    setImagePreviews((current) => {
+      const removed = current[index];
+      if (removed) { URL.revokeObjectURL(removed); previewUrlsRef.current = previewUrlsRef.current.filter((url) => url !== removed); }
+      return current.filter((_, i) => i !== index);
+    });
   }
 
   async function onSubmit(values: ProductFormValues) {
-    if (!isEdit && !imageFile) {
+    if (!isEdit && imageFiles.length === 0) {
       toast.error("Please select a product image.");
       return;
     }
@@ -273,8 +285,10 @@ export function ProductForm({
     // Empty string explicitly clears the optional subcategory relation.
     formData.append("subcategoryId", values.subcategoryId ?? "");
 
-    if (imageFile) {
-      formData.append("image", imageFile);
+    imageFiles.forEach((file) => formData.append("images", file));
+    if (isEdit) {
+      formData.append("removeImageIds", JSON.stringify(removedImageIds));
+      if (primaryImageId) formData.append("primaryImageId", primaryImageId);
     }
 
     try {
@@ -649,47 +663,23 @@ export function ProductForm({
 
           <aside className="space-y-6">
             <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-              <div className="mb-4">
-                <h2 className="font-semibold text-slate-950">
-                  Product image
-                </h2>
-                <p className="mt-1 text-sm text-slate-500">
-                  {isEdit
-                    ? "Upload a new image to replace the current one."
-                    : "A product image is required."}
-                </p>
+              <div className="mb-4"><h2 className="font-semibold text-slate-950">Product gallery</h2><p className="mt-1 text-sm text-slate-500">Upload up to 10 images. Select a primary image for product listings.</p></div>
+              <div className="grid grid-cols-2 gap-3">
+                {(product?.images ?? (product?.imageUrl ? [{ id: "legacy-image", url: product.imageUrl, isPrimary: true, sortOrder: 0 }] : [])).filter((image) => !removedImageIds.includes(image.id)).map((image) => (
+                  <div key={image.id} className="rounded-lg border p-2">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={image.url} alt="Product" className="h-28 w-full rounded object-contain" />
+                    <div className="mt-2 flex items-center justify-between gap-2 text-xs"><label className="flex items-center gap-1"><input type="radio" name="primaryImage" checked={primaryImageId === image.id || (!primaryImageId && image.isPrimary)} onChange={() => setPrimaryImageId(image.id)} /> Primary</label><button type="button" className="text-red-600" onClick={() => removeExistingImage(image.id)}>Remove</button></div>
+                  </div>
+                ))}
+                {imagePreviews.map((preview, index) => <div key={preview} className="rounded-lg border p-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={preview} alt={imageFiles[index]?.name ?? "New product image"} className="h-28 w-full rounded object-contain" />
+                  <div className="mt-2 flex items-center justify-between gap-2 text-xs"><span className="truncate">{imageFiles[index]?.name}</span><button type="button" className="text-red-600" onClick={() => removeNewImage(index)}>Remove</button></div>
+                </div>)}
               </div>
-
-              <label className="flex min-h-52 cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border border-dashed border-slate-300 bg-slate-50 text-center hover:bg-slate-100">
-                {imagePreview ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={imagePreview}
-                    alt="Product preview"
-                    className="h-52 w-full object-contain p-3"
-                  />
-                ) : (
-                  <span className="flex flex-col items-center gap-2 p-5 text-sm text-slate-500">
-                    <ImagePlus className="size-8" />
-                    Choose product image
-                  </span>
-                )}
-
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="sr-only"
-                  onChange={(event) =>
-                    handleImageChange(event.target.files?.[0])
-                  }
-                />
-              </label>
-
-              {imageFile && (
-                <p className="mt-2 truncate text-xs text-slate-500">
-                  {imageFile.name}
-                </p>
-              )}
+              <label className="mt-4 flex min-h-24 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 text-center hover:bg-slate-100"><span className="flex items-center gap-2 p-4 text-sm text-slate-600"><ImagePlus className="size-5" /> Add images</span><input type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" onChange={(event) => { handleImageChange(event.target.files); event.currentTarget.value = ""; }} /></label>
+              <p className="mt-2 text-xs text-slate-500">{imageFiles.length} new image(s) selected. Existing images remain unless removed.</p>
             </section>
 
             <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
