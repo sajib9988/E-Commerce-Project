@@ -71,13 +71,20 @@ export class ProductsService {
       ? { name: sortOrder } : sortField === 'updatedAt'
         ? { updatedAt: sortOrder } : sortField === 'regularPrice'
           ? { regularPrice: sortOrder } : { createdAt: sortOrder };
-    const include = {
-      category: true, subcategory: true,
+    const include: Prisma.ProductInclude = {
+      category: true,
+      subcategory: true,
       variants: { where: { isActive: true }, include: { size: true } },
-      collections: { include: { collection: true }, orderBy: { sortOrder: 'asc' as const } },
-      artworks: { include: { placements: true }, orderBy: { isPrimary: 'desc' as const } },
-      images: { orderBy: [{ isPrimary: 'desc' as const }, { sortOrder: 'asc' as const }] }, apliiqDesigns: true,
-    } as const;
+      collections: { include: { collection: true }, orderBy: { sortOrder: 'asc' } },
+      artworks: { include: { placements: true }, orderBy: { isPrimary: 'desc' } },
+      images: {
+        orderBy: [
+          { isPrimary: 'desc' },
+          { sortOrder: 'asc' },
+        ],
+      },
+      apliiqDesigns: true,
+    };
     // Keep the legacy array response when pagination is not requested.
     if (filters.page === undefined && filters.limit === undefined) {
       const products = await this.prisma.product.findMany({ where, include, orderBy });
@@ -146,6 +153,12 @@ export class ProductsService {
         variants: { include: { size: true } },
         collections: { include: { collection: true }, orderBy: { sortOrder: 'asc' } },
         artworks: { include: { placements: true }, orderBy: { isPrimary: 'desc' } },
+        images: {
+          orderBy: [
+            { isPrimary: 'desc' },
+            { sortOrder: 'asc' },
+          ],
+        },
         apliiqDesigns: true,
       },
     });
