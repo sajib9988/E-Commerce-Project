@@ -3,6 +3,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Archive, Check, ChevronDown, ChevronRight, FolderPlus, Pencil, Plus, Save, Tags, Trash2, X } from "lucide-react";
+import { toast } from "react-hot-toast";
 import { createCategory, createSubcategory, deleteCategory, deleteSubcategory, updateCategory, updateSubcategory } from "@/service/admin.service";
 
 type Subcategory = { id: string; name: string; slug: string; description?: string | null; sortOrder: number; isActive: boolean };
@@ -41,8 +42,8 @@ export function AdminCategoriesClient({ initialCategories, initialError }: { ini
     const payload = { name: form.name.trim(), slug: form.slug.trim().toLowerCase(), description: form.description.trim() || null, sortOrder: Number(form.sortOrder), isActive: form.isActive };
     if (!payload.name || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(payload.slug) || !Number.isInteger(payload.sortOrder) || payload.sortOrder < 0) { setError("Enter a valid name, URL slug and non-negative integer sort order."); return; }
     setBusy(true);
-    try { const result = editing ? await updateCategory(editing, payload) : await createCategory(payload); if (isError(result)) { setError(result.message); return; } setForm(empty); setEditing(null); router.refresh(); }
-    catch { setError("Unable to save category."); } finally { setBusy(false); }
+    try { const result = editing ? await updateCategory(editing, payload) : await createCategory(payload); if (isError(result)) { setError(result.message); toast.error(result.message); return; } toast.success(editing ? "Category updated successfully." : "Category created successfully."); setForm(empty); setEditing(null); router.refresh(); }
+    catch { setError("Unable to save category."); toast.error("Unable to save category."); } finally { setBusy(false); }
   };
   const submitSubcategory = async (e: FormEvent) => {
     e.preventDefault(); if (!subParent) return; setError("");
@@ -53,22 +54,21 @@ export function AdminCategoriesClient({ initialCategories, initialError }: { ini
       const result = subEditing
         ? await updateSubcategory(subEditing, { ...payload, categoryId: subTargetCategoryId })
         : await createSubcategory(subParent, payload);
-      if (isError(result)) { setError(result.message); return; }
+      if (isError(result)) { setError(result.message); toast.error(result.message); return; }
+      toast.success(subEditing ? "Subcategory updated successfully." : "Subcategory created successfully.");
       setSubParent(null); setSubTargetCategoryId(""); setSubEditing(null); setSubForm(empty); router.refresh();
     }
-    catch { setError("Unable to save subcategory."); } finally { setBusy(false); }
+    catch { setError("Unable to save subcategory."); toast.error("Unable to save subcategory."); } finally { setBusy(false); }
   };
-  const toggleCategory = async (c: Category) => { const r = await updateCategory(c.id, { isActive: !c.isActive }); if (isError(r)) setError(r.message); else router.refresh(); };
-  const toggleSub = async (s: Subcategory) => { const r = await updateSubcategory(s.id, { isActive: !s.isActive }); if (isError(r)) setError(r.message); else router.refresh(); };
+  const toggleCategory = async (c: Category) => { try { const r = await updateCategory(c.id, { isActive: !c.isActive }); if (isError(r)) { setError(r.message); toast.error(r.message); } else { toast.success(c.isActive ? "Category deactivated." : "Category activated."); router.refresh(); } } catch { setError("Unable to update category."); toast.error("Unable to update category."); } };
+  const toggleSub = async (s: Subcategory) => { try { const r = await updateSubcategory(s.id, { isActive: !s.isActive }); if (isError(r)) { setError(r.message); toast.error(r.message); } else { toast.success(s.isActive ? "Subcategory deactivated." : "Subcategory activated."); router.refresh(); } } catch { setError("Unable to update subcategory."); toast.error("Unable to update subcategory."); } };
   const removeCategory = async (c: Category) => {
     if (!window.confirm("Delete " + c.name + "? Its subcategories will also be deleted. Products must be moved to another category first.")) return;
-    const r = await deleteCategory(c.id);
-    if (isError(r)) setError(r.message); else router.refresh();
+    try { const r = await deleteCategory(c.id); if (isError(r)) { setError(r.message); toast.error(r.message); } else { toast.success("Category deleted successfully."); router.refresh(); } } catch { setError("Unable to delete category."); toast.error("Unable to delete category."); }
   };
   const removeSub = async (s: Subcategory) => {
     if (!window.confirm("Delete subcategory " + s.name + "? Products will remain in their category without a subcategory.")) return;
-    const r = await deleteSubcategory(s.id);
-    if (isError(r)) setError(r.message); else router.refresh();
+    try { const r = await deleteSubcategory(s.id); if (isError(r)) { setError(r.message); toast.error(r.message); } else { toast.success("Subcategory deleted successfully."); router.refresh(); } } catch { setError("Unable to delete subcategory."); toast.error("Unable to delete subcategory."); }
   };
 
   return <div className="space-y-6">

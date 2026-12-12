@@ -6,11 +6,11 @@ import {
   Delete,
   Param,
   Body,
-  UploadedFile,
+  UploadedFiles,
   Query,
   UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import { ProductsService } from './products.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
@@ -75,27 +75,16 @@ export class ProductsController {
 
   @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)
   @Post()
-  @UseInterceptors(
-    FileInterceptor('image', productImageUploadOptions),
-  )
-  create(
-    @Body() dto: CreateProductDto,
-    @UploadedFile() file?: Express.Multer.File,
-  ) {
-    return this.productsService.create(dto, file);
+  @UseInterceptors(FileFieldsInterceptor([{ name: 'images', maxCount: 10 }, { name: 'image', maxCount: 1 }], productImageUploadOptions))
+  create(@Body() dto: CreateProductDto, @UploadedFiles() files: { images?: Express.Multer.File[]; image?: Express.Multer.File[] }) {
+    return this.productsService.create(dto, [...(files?.images ?? []), ...(files?.image ?? [])]);
   }
 
   @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)
   @Patch(':id')
-  @UseInterceptors(
-    FileInterceptor('image', productImageUploadOptions),
-  )
-  update(
-    @Param('id') id: string,
-    @Body() dto: UpdateProductDto,
-    @UploadedFile() file?: Express.Multer.File,
-  ) {
-    return this.productsService.update(id, dto, file);
+  @UseInterceptors(FileFieldsInterceptor([{ name: 'images', maxCount: 10 }, { name: 'image', maxCount: 1 }], productImageUploadOptions))
+  update(@Param('id') id: string, @Body() dto: UpdateProductDto, @UploadedFiles() files: { images?: Express.Multer.File[]; image?: Express.Multer.File[] }) {
+    return this.productsService.update(id, dto, [...(files?.images ?? []), ...(files?.image ?? [])]);
   }
 
   @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)

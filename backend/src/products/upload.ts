@@ -6,7 +6,7 @@ export const productImageUploadOptions: MulterOptions = {
   storage: memoryStorage(),
   limits: {
     fileSize: 5 * 1024 * 1024,
-    files: 1,
+    files: 10,
   },
   fileFilter: (_req, file, callback) => {
     const allowedTypes = [
