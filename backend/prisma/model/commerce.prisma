@@ -54,6 +54,7 @@ model Product {
 
   imageUrl       String
   imagePublicId  String?
+  images         ProductImage[]
   artworks       ProductArtwork[]
   apliiqDesigns  ApliiqProductDesign[]
   orderItems     OrderItem[]
@@ -71,6 +72,21 @@ model Product {
   @@map("products")
 }
 
+
+
+model ProductImage {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  url       String
+  publicId  String?
+  isPrimary Boolean  @default(false)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([productId, isPrimary, sortOrder])
+  @@map("product_images")
+}
 
 model Collection {
   id          String              @id @default(cuid())
