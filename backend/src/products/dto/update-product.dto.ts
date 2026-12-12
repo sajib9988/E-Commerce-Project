@@ -36,6 +36,17 @@ export class UpdateProductDto {
   }) @IsArray() @ArrayMaxSize(100) @ArrayUnique() @IsString({ each: true })
   sizes?: string[];
 
+  @IsOptional() @Transform(({ value }) => {
+    if (Array.isArray(value)) return value;
+    if (typeof value !== 'string') return value;
+    try { const parsed: unknown = JSON.parse(value); return Array.isArray(parsed) ? parsed : [value]; }
+    catch { return [value]; }
+  }) @IsArray() @ArrayMaxSize(10) @ArrayUnique() @IsString({ each: true })
+  removeImageIds?: string[];
+
+  @IsOptional() @IsString()
+  primaryImageId?: string;
+
   @IsOptional() @IsString() @MaxLength(150)
   sku?: string;
 

@@ -8,6 +8,7 @@ import { UpdateProductDto } from './dto/update-product.dto';
 function sanitizePublicProduct(product: any) {
   const publicProduct = { ...product };
   delete publicProduct.imagePublicId;
+  publicProduct.images = product.images ?? [];
   delete publicProduct.apliiqDesignSku;
 
   return {
@@ -75,7 +76,7 @@ export class ProductsService {
       variants: { where: { isActive: true }, include: { size: true } },
       collections: { include: { collection: true }, orderBy: { sortOrder: 'asc' as const } },
       artworks: { include: { placements: true }, orderBy: { isPrimary: 'desc' as const } },
-      apliiqDesigns: true,
+      images: { orderBy: [{ isPrimary: 'desc' as const }, { sortOrder: 'asc' as const }] }, apliiqDesigns: true,
     } as const;
     // Keep the legacy array response when pagination is not requested.
     if (filters.page === undefined && filters.limit === undefined) {
@@ -180,12 +181,13 @@ export class ProductsService {
     }
   }
 
-  async create(dto: CreateProductDto, file?: Express.Multer.File) {
-    if (!file) throw new BadRequestException('Product image is required');
+  async create(dto: CreateProductDto, files: Express.Multer.File[] = []) {
+    if (!files.length) throw new BadRequestException('At least one product image is required');
+    if (files.length > 10) throw new BadRequestException('A product can have at most 10 images');
     await this.validateCategory(dto.categoryId, dto.subcategoryId);
     await this.validateCollections(dto.collectionIds);
     this.validatePrices(dto.regularPrice, dto.salePrice);
-    const image = await this.cloudinaryService.uploadImage(file);
+    const uploaded = await Promise.all(files.map((file) => this.cloudinaryService.uploadImage(file)));
     try {
       return await this.prisma.product.create({
         data: {
@@ -195,36 +197,49 @@ export class ProductsService {
           apliiqDesignSku: dto.apliiqDesignSku?.trim() || null,
           stockQuantity: dto.stockQuantity ?? 0, isActive: dto.isActive ?? true,
           categoryId: dto.categoryId, subcategoryId: dto.subcategoryId ?? null,
-          imageUrl: image.secure_url, imagePublicId: image.public_id,
+          imageUrl: uploaded[0].secure_url, imagePublicId: uploaded[0].public_id,
+          images: { create: uploaded.map((image, sortOrder) => ({ url: image.secure_url, publicId: image.public_id, isPrimary: sortOrder === 0, sortOrder })) },
           ...(dto.collectionIds?.length && { collections: { create: this.createCollectionLinks(dto.collectionIds) } }),
         },
-        include: { category: true, subcategory: true, collections: { include: { collection: true }, orderBy: { sortOrder: 'asc' } } },
+        include: { category: true, subcategory: true, images: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }] }, collections: { include: { collection: true }, orderBy: { sortOrder: 'asc' } } },
       });
     } catch (error) {
-      try { await this.cloudinaryService.deleteImage(image.public_id); } catch { /* log and retry cleanup */ }
+      await Promise.allSettled(uploaded.map((image) => this.cloudinaryService.deleteImage(image.public_id)));
       throw error;
     }
   }
 
-  async update(id: string, dto: UpdateProductDto, file?: Express.Multer.File) {
+  async update(id: string, dto: UpdateProductDto, files: Express.Multer.File[] = []) {
     const existing = await this.findOneForAdmin(id);
     const categoryId = dto.categoryId ?? existing.categoryId;
     const categoryChanged = dto.categoryId !== undefined && dto.categoryId !== existing.categoryId;
-    if (categoryChanged && dto.subcategoryId === undefined) {
-      throw new BadRequestException('Select a subcategory for the new category, or explicitly choose no subcategory');
-    }
-    // null explicitly clears the relation; undefined leaves it unchanged.
+    if (categoryChanged && dto.subcategoryId === undefined) throw new BadRequestException('Select a subcategory for the new category, or explicitly choose no subcategory');
     const subcategoryId = dto.subcategoryId !== undefined ? dto.subcategoryId : existing.subcategoryId;
     if (dto.regularPrice !== undefined || dto.salePrice !== undefined) {
-      this.validatePrices(dto.regularPrice ?? Number(existing.regularPrice.toString()),
-        dto.salePrice === undefined ? existing.salePrice?.toNumber() ?? null : dto.salePrice);
+      this.validatePrices(dto.regularPrice ?? Number(existing.regularPrice.toString()), dto.salePrice === undefined ? existing.salePrice?.toNumber() ?? null : dto.salePrice);
     }
     if (dto.categoryId !== undefined || dto.subcategoryId !== undefined) await this.validateCategory(categoryId, subcategoryId);
     if (dto.collectionIds !== undefined) await this.validateCollections(dto.collectionIds);
-    const newImage = file ? await this.cloudinaryService.uploadImage(file) : null;
+
+    const currentImages = existing.images ?? [];
+    const removeIds = dto.removeImageIds ?? [];
+    if (removeIds.some((imageId) => !currentImages.some((image: any) => image.id === imageId))) throw new BadRequestException('One or more image IDs do not belong to this product');
+    const remaining = currentImages.filter((image: any) => !removeIds.includes(image.id));
+    if (!remaining.length && !files.length) throw new BadRequestException('A product must keep at least one image');
+    if (remaining.length + files.length > 10) throw new BadRequestException('A product can have at most 10 images');
+    if (dto.primaryImageId && !remaining.some((image: any) => image.id === dto.primaryImageId)) throw new BadRequestException('Primary image must belong to this product and cannot be removed');
+
+    const uploaded = await Promise.all(files.map((file) => this.cloudinaryService.uploadImage(file)));
+    const primary = dto.primaryImageId ? remaining.find((image: any) => image.id === dto.primaryImageId) : remaining.find((image: any) => image.isPrimary) ?? remaining[0];
+    const primaryUrl = primary?.url ?? uploaded[0]?.secure_url;
+    const primaryPublicId = primary?.publicId ?? uploaded[0]?.public_id;
     try {
       const updated = await this.prisma.$transaction(async (tx) => {
         if (dto.collectionIds !== undefined) await tx.productCollection.deleteMany({ where: { productId: id } });
+        if (removeIds.length) await tx.productImage.deleteMany({ where: { productId: id, id: { in: removeIds } } });
+        await tx.productImage.updateMany({ where: { productId: id }, data: { isPrimary: false } });
+        if (primary) await tx.productImage.update({ where: { id: primary.id }, data: { isPrimary: true } });
+        if (uploaded.length) await tx.productImage.createMany({ data: uploaded.map((image, index) => ({ productId: id, url: image.secure_url, publicId: image.public_id, isPrimary: !primary && index === 0, sortOrder: currentImages.length + index })) });
         return tx.product.update({
           where: { id },
           data: {
@@ -241,22 +256,19 @@ export class ProductsService {
             ...(dto.categoryId !== undefined && { categoryId: dto.categoryId }),
             ...(dto.subcategoryId !== undefined && { subcategoryId: dto.subcategoryId }),
             ...(dto.collectionIds !== undefined && { collections: { create: this.createCollectionLinks(dto.collectionIds) } }),
-            ...(newImage && { imageUrl: newImage.secure_url, imagePublicId: newImage.public_id }),
+            imageUrl: primaryUrl!, imagePublicId: primaryPublicId ?? null,
           },
-          include: { category: true, subcategory: true, collections: { include: { collection: true }, orderBy: { sortOrder: 'asc' } } },
+          include: { category: true, subcategory: true, images: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }] }, collections: { include: { collection: true }, orderBy: { sortOrder: 'asc' } } },
         });
       });
-      if (newImage && existing.imagePublicId) {
-        const artworkStillUsesImage = await this.prisma.productArtwork.count({ where: { productId: id, imagePublicId: existing.imagePublicId } });
-        if (artworkStillUsesImage === 0) {
-          try { await this.cloudinaryService.deleteImage(existing.imagePublicId); } catch { /* log and retry cleanup */ }
-        }
+      for (const image of currentImages.filter((item: any) => removeIds.includes(item.id))) {
+        if (!image.publicId) continue;
+        const usedByArtwork = await this.prisma.productArtwork.count({ where: { productId: id, imagePublicId: image.publicId } });
+        if (!usedByArtwork) { try { await this.cloudinaryService.deleteImage(image.publicId); } catch { /* retry cleanup later */ } }
       }
       return updated;
     } catch (error) {
-      if (newImage) {
-        try { await this.cloudinaryService.deleteImage(newImage.public_id); } catch { /* log and retry cleanup */ }
-      }
+      await Promise.allSettled(uploaded.map((image) => this.cloudinaryService.deleteImage(image.public_id)));
       throw error;
     }
   }
