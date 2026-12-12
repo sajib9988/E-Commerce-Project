@@ -80,9 +80,9 @@ export function ArtworkManager({ productId, productImageUrl, artworks }: {
         </div>
       </div>)}
     </div> : <p className="mb-4 rounded-lg bg-slate-50 p-3 text-sm text-slate-500">No artwork has been added to this product yet.</p>}
-    <div onSubmit={upload} className="grid gap-3">
+    <div className="grid gap-3">
       <label className="grid gap-1 text-sm font-medium text-slate-700">Artwork name
-        <input value={name} onChange={(event) => setName(event.target.value)} required maxLength={50} placeholder="e.g. Mountain sunset illustration" className="h-10 rounded-lg border border-slate-200 px-3" />
+        <input value={name} onChange={(event) => setName(event.target.value)} maxLength={50} placeholder="e.g. Mountain sunset illustration" className="h-10 rounded-lg border border-slate-200 px-3" />
       </label>
       <label className="grid gap-1 text-sm font-medium text-slate-700">Design style
         <select value={style} onChange={(event) => setStyle(event.target.value)} className="h-10 rounded-lg border border-slate-200 bg-white px-3">
@@ -92,7 +92,7 @@ export function ArtworkManager({ productId, productImageUrl, artworks }: {
       <label className="grid gap-1 text-sm font-medium text-slate-700">Print-ready artwork file
         <input type="file" accept="image/*" onChange={(event) => setFile(event.target.files?.[0] ?? null)} className="block w-full rounded-lg border border-slate-200 p-2 text-sm" />
       </label>
-      <button type="submit" disabled={busy || !file} className="h-10 rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white disabled:opacity-50">{busy ? "Uploading…" : "Upload artwork to Apliiq"}</button>
+      <button type="button" onClick={upload} disabled={busy || !file} className="h-10 rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white disabled:opacity-50">{busy ? "Uploading…" : "Upload artwork to Apliiq"}</button>
     </div>
     {productImageUrl && <button type="button" disabled={busy} onClick={registerProductImage} className="mt-3 h-10 w-full rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-700 disabled:opacity-50">
       Use product image as artwork
