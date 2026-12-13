@@ -59,7 +59,14 @@ function CheckoutPaymentForm() {
             buttonTheme: { applePay: "black", googlePay: "black" },
             buttonType: { applePay: "check-out", googlePay: "checkout" },
             layout: { maxColumns: 2, maxRows: 2, overflow: "auto" },
-            paymentMethods: { amazonPay: "auto", applePay: "auto", googlePay: "auto" },
+            paymentMethods: {
+              applePay: "always",
+              googlePay: "always",
+              amazonPay: "auto",
+              link: "never",
+              paypal: "never",
+              klarna: "never",
+            },
           }}
           onConfirm={handleExpressCheckoutConfirm}
           onAvailablePaymentMethodsChange={({ paymentMethods }) => {
