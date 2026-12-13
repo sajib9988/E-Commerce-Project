@@ -59,6 +59,7 @@ function CheckoutPaymentForm() {
             buttonTheme: { applePay: "black", googlePay: "black" },
             buttonType: { applePay: "check-out", googlePay: "checkout" },
             layout: { maxColumns: 2, maxRows: 2, overflow: "auto" },
+            paymentMethodOrder: ["apple_pay", "google_pay", "amazon_pay"],
             paymentMethods: {
               applePay: "always",
               googlePay: "always",
