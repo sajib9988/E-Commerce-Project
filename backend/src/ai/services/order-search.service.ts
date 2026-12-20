@@ -52,7 +52,10 @@ export class OrderSearchService {
    * only exposed to admins by AiService.
    */
   async getCustomerOrders(actorRole: UserRole, email: string) {
-    if (![UserRole.ADMIN, UserRole.SUPER_ADMIN].includes(actorRole)) {
+    if (
+      actorRole !== UserRole.ADMIN &&
+      actorRole !== UserRole.SUPER_ADMIN
+    ) {
       throw new ForbiddenException('Only admins can view another customer orders');
     }
 
