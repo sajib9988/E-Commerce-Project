@@ -93,7 +93,8 @@ export class AiService {
   async chat(message: string, user?: AuthTokenPayload) {
     const knowledgeResults = await this.knowledge.searchKnowledge(message);
     const isAdmin = Boolean(
-      user && [UserRole.ADMIN, UserRole.SUPER_ADMIN].includes(user.role),
+      user &&
+        (user.role === UserRole.ADMIN || user.role === UserRole.SUPER_ADMIN),
     );
     const accessLevel = !user ? 'GUEST' : isAdmin ? 'ADMIN' : 'CUSTOMER';
 
@@ -152,6 +153,16 @@ export class AiService {
     const toolMessages: ToolMessage[] = [];
 
     for (const toolCall of toolCalls) {
+      // LangChain types tool-call IDs as optional. A ToolMessage without the
+      // matching ID cannot be correlated safely, so stop rather than invent one.
+      if (!toolCall.id) {
+        return {
+          answer: 'I could not safely process that request. Please try again.',
+          products: productResults,
+          sources: knowledgeResults.map(({ title, slug }) => ({ title, slug })),
+        };
+      }
+
       let result: unknown;
 
       try {
