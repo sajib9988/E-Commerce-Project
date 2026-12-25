@@ -1428,6 +1428,201 @@ export class PaymentsService {
     });
   }
 
+
+  /**
+   * Recover paid Checkout Sessions whose Stripe webhook was not applied.
+   * The existing handler remains the single source of truth for amount checks,
+   * row locking, idempotency, inventory/coupon commits and fulfillment enqueueing.
+   */
+  async reconcilePendingPayments(): Promise<{
+    checked: number;
+    recovered: number;
+    expired: number;
+    errors: number;
+  }> {
+    const staleBefore = new Date(Date.now() - 2 * 60_000);
+    const attempts = await this.prisma.paymentAttempt.findMany({
+      where: {
+        provider: 'STRIPE',
+        status: PaymentAttemptStatus.CREATED,
+        stripeCheckoutSessionId: { not: null },
+        updatedAt: { lte: staleBefore },
+        order: { is: { paymentStatus: PaymentStatus.PENDING } },
+      },
+      select: {
+        id: true,
+        orderId: true,
+        stripeCheckoutSessionId: true,
+      },
+      orderBy: { updatedAt: 'asc' },
+      take: 50,
+    });
+
+    let checked = 0;
+    let recovered = 0;
+    let expired = 0;
+    let errors = 0;
+
+    for (const attempt of attempts) {
+      if (!attempt.stripeCheckoutSessionId) continue;
+      checked += 1;
+
+      try {
+        const session = await this.stripe.checkout.sessions.retrieve(
+          attempt.stripeCheckoutSessionId,
+        );
+
+        if (
+          session.status === 'complete' &&
+          session.payment_status === 'paid'
+        ) {
+          await this.handleCheckoutCompleted(
+            session,
+            `reconciliation:checkout-completed:${session.id}`,
+          );
+
+          const current = await this.prisma.paymentAttempt.findUnique({
+            where: { id: attempt.id },
+            select: { status: true },
+          });
+          if (current?.status === PaymentAttemptStatus.SUCCEEDED) {
+            recovered += 1;
+          }
+        } else if (session.status === 'expired') {
+          await this.handleCheckoutExpired(
+            session,
+            `reconciliation:checkout-expired:${session.id}`,
+          );
+          expired += 1;
+        } else {
+          // Keep unresolved sessions eligible for a later check without allowing
+          // the oldest 50 attempts to monopolize every scheduled scan.
+          await this.prisma.paymentAttempt.updateMany({
+            where: {
+              id: attempt.id,
+              status: PaymentAttemptStatus.CREATED,
+            },
+            data: { updatedAt: new Date() },
+          });
+        }
+      } catch (error: unknown) {
+        errors += 1;
+        this.logger.warn(
+          `Payment reconciliation failed for attempt ${attempt.id}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+        await this.prisma.paymentAttempt.updateMany({
+          where: {
+            id: attempt.id,
+            status: PaymentAttemptStatus.CREATED,
+          },
+          data: { updatedAt: new Date() },
+        });
+      }
+    }
+
+    if (checked > 0) {
+      this.logger.log(
+        `Payment reconciliation checked=${checked} recovered=${recovered} expired=${expired} errors=${errors}`,
+      );
+    }
+
+    return { checked, recovered, expired, errors };
+  }
+
+  /**
+   * Admin-only view of payment/order state mismatches and unresolved reviews.
+   * This is read-only: it never marks an order paid or initiates a refund.
+   */
+  async getReconciliationDashboard() {
+    const staleBefore = new Date(Date.now() - 5 * 60_000);
+    const select = {
+      id: true,
+      orderId: true,
+      status: true,
+      amount: true,
+      currency: true,
+      createdAt: true,
+      updatedAt: true,
+      requiresManualReview: true,
+      reviewReason: true,
+      order: {
+        select: {
+          id: true,
+          orderNumber: true,
+          status: true,
+          paymentStatus: true,
+          totalAmount: true,
+          currency: true,
+          createdAt: true,
+        },
+      },
+    } as const;
+
+    const [
+      stalePending,
+      pendingWithoutSession,
+      succeededButPending,
+      unresolvedManualReview,
+    ] = await Promise.all([
+      this.prisma.paymentAttempt.findMany({
+        where: {
+          status: PaymentAttemptStatus.CREATED,
+          stripeCheckoutSessionId: { not: null },
+          createdAt: { lte: staleBefore },
+          order: { is: { paymentStatus: PaymentStatus.PENDING } },
+        },
+        select,
+        orderBy: { createdAt: 'asc' },
+        take: 100,
+      }),
+      this.prisma.paymentAttempt.findMany({
+        where: {
+          status: PaymentAttemptStatus.CREATED,
+          stripeCheckoutSessionId: null,
+          createdAt: { lte: staleBefore },
+          order: { is: { paymentStatus: PaymentStatus.PENDING } },
+        },
+        select,
+        orderBy: { createdAt: 'asc' },
+        take: 100,
+      }),
+      this.prisma.paymentAttempt.findMany({
+        where: {
+          status: PaymentAttemptStatus.SUCCEEDED,
+          order: { is: { paymentStatus: PaymentStatus.PENDING } },
+        },
+        select,
+        orderBy: { updatedAt: 'desc' },
+        take: 100,
+      }),
+      this.prisma.paymentAttempt.findMany({
+        where: {
+          requiresManualReview: true,
+          reviewResolvedAt: null,
+        },
+        select,
+        orderBy: { updatedAt: 'desc' },
+        take: 100,
+      }),
+    ]);
+
+    return {
+      generatedAt: new Date().toISOString(),
+      summary: {
+        stalePending: stalePending.length,
+        pendingWithoutCheckoutSession: pendingWithoutSession.length,
+        succeededAttemptWithPendingOrder: succeededButPending.length,
+        unresolvedManualReview: unresolvedManualReview.length,
+      },
+      items: {
+        stalePending,
+        pendingWithoutCheckoutSession: pendingWithoutSession,
+        succeededAttemptWithPendingOrder: succeededButPending,
+        unresolvedManualReview,
+      },
+    };
+  }
+
   async findAllForAdmin(
     page = 1,
     limit = 30,
