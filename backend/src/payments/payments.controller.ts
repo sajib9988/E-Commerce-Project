@@ -11,6 +11,12 @@ import { ResolveManualReviewDto } from './dto/resolve-manual-review.dto';
 export class PaymentsController {
   constructor(private readonly payments: PaymentsService) {}
 
+  @Get('admin/reconciliation')
+  @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)
+  getReconciliationDashboard() {
+    return this.payments.getReconciliationDashboard();
+  }
+
   @Get('admin')
   @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)
   findAllForAdmin(
