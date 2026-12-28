@@ -12,6 +12,44 @@ type ApiError = {
 
 export type ManualReviewDecision = "REFUND" | "RESOLVE_NO_REFUND";
 
+export type PaymentReconciliationItem = {
+  id: string;
+  orderId: string;
+  status: string;
+  amount: string;
+  currency: string;
+  createdAt: string;
+  updatedAt: string;
+  requiresManualReview: boolean;
+  reviewReason: string | null;
+  order: {
+    id: string;
+    orderNumber: string;
+    status: string;
+    paymentStatus: string;
+    totalAmount: string;
+    currency: string;
+    createdAt: string;
+  };
+};
+
+export type PaymentReconciliationDashboard = {
+  generatedAt: string;
+  summary: {
+    stalePending: number;
+    pendingWithoutCheckoutSession: number;
+    succeededAttemptWithPendingOrder: number;
+    unresolvedManualReview: number;
+  };
+  items: {
+    stalePending: PaymentReconciliationItem[];
+    pendingWithoutCheckoutSession: PaymentReconciliationItem[];
+    succeededAttemptWithPendingOrder: PaymentReconciliationItem[];
+    unresolvedManualReview: PaymentReconciliationItem[];
+  };
+};
+
+
 export type PaymentManualReviewItem = {
   id: string;
   orderId: string;
@@ -65,6 +103,14 @@ export async function getAdminPayments(params: { page?: number; limit?: number; 
   if (params.status) query.set("status", params.status);
   const suffix = query.toString() ? `?${query.toString()}` : "";
   return request(`/payments/admin${suffix}`);
+}
+
+/** Admin/Super Admin: read-only payment reconciliation dashboard. */
+export async function getPaymentReconciliationDashboard() {
+  return request<PaymentReconciliationDashboard>(
+    "/payments/admin/reconciliation",
+    { method: "GET" },
+  );
 }
 
 export async function getPaymentsForManualReview() {

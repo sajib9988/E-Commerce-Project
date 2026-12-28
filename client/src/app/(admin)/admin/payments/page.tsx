@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
 
 export default function AdminPaymentsPage() {
-  redirect("/admin/orders#payments");
+  redirect("/admin/orders#reconciliation");
 }

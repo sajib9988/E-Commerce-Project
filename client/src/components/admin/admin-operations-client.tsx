@@ -6,7 +6,7 @@ import { resolvePaymentManualReview } from "@/service/payment.service";
 import { approveRefundRequest, rejectRefundRequest } from "@/service/refund.service";
 
 type Row = Record<string, unknown>;
-type Props = { orders: unknown; payments: unknown; refunds: unknown };
+type Props = { orders: unknown; payments: unknown; refunds: unknown; reconciliation: unknown };
 
 function rows(value: unknown): Row[] {
   if (Array.isArray(value)) return value.filter((x): x is Row => typeof x === "object" && x !== null);
@@ -34,10 +34,43 @@ function ErrorBox({ message }: { message: string }) {
   return <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{message}</p>;
 }
 
-export function AdminOperationsClient({ orders: orderData, payments: paymentData, refunds: refundData }: Props) {
+export function AdminOperationsClient({ orders: orderData, payments: paymentData, refunds: refundData, reconciliation: reconciliationData }: Props) {
   const [orderRows, setOrderRows] = useState(() => rows(orderData));
   const [paymentRows, setPaymentRows] = useState(() => rows(paymentData));
   const [refundRows, setRefundRows] = useState(() => rows(refundData));
+  const reconciliationSummary = nested(reconciliationData as Row, "summary");
+  const reconciliationItems = nested(reconciliationData as Row, "items");
+  const reconciliationError =
+    typeof reconciliationData === "object" &&
+    reconciliationData !== null &&
+    "success" in reconciliationData &&
+    (reconciliationData as Row).success === false
+      ? str((reconciliationData as Row).message)
+      : "";
+
+  const reconciliationGroups = [
+    {
+      key: "stalePending",
+      title: "Stale pending payments",
+      description: "Pending attempts with a Checkout Session that the recovery worker checks against Stripe.",
+    },
+    {
+      key: "pendingWithoutCheckoutSession",
+      title: "Missing Checkout Session reference",
+      description: "Older attempts without a saved Stripe Session ID. These need investigation; the worker cannot verify them automatically.",
+    },
+    {
+      key: "succeededAttemptWithPendingOrder",
+      title: "Successful attempt / pending order",
+      description: "The payment attempt is marked successful while its order is still pending.",
+    },
+    {
+      key: "unresolvedManualReview",
+      title: "Unresolved manual reviews",
+      description: "Duplicate or late captures and other payment cases awaiting an admin decision.",
+    },
+  ] as const;
+
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [success, setSuccess] = useState("");
@@ -164,6 +197,71 @@ export function AdminOperationsClient({ orders: orderData, payments: paymentData
           </tbody>
         </table>
       </div>
+    </section>
+
+
+    <section id="reconciliation" className="space-y-4">
+      <div>
+        <h2 className="text-xl font-semibold">Payment reconciliation monitor</h2>
+        <p className="text-sm text-slate-500">
+          Stripe sessions are checked automatically every five minutes. Refresh this page to load the latest discrepancy snapshot.
+        </p>
+      </div>
+      {reconciliationError ? (
+        <ErrorBox message={reconciliationError} />
+      ) : (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {reconciliationGroups.map((group) => (
+              <div key={group.key} className="rounded-xl border bg-white p-4">
+                <p className="text-sm text-slate-500">{group.title}</p>
+                <p className="mt-1 text-2xl font-semibold">
+                  {str(reconciliationSummary[group.key] ?? 0)}
+                </p>
+              </div>
+            ))}
+          </div>
+          <div className="grid gap-4 xl:grid-cols-2">
+            {reconciliationGroups.map((group) => {
+              const groupRows = rows(reconciliationItems[group.key]);
+              return (
+                <div key={group.key} className="space-y-3 rounded-xl border bg-white p-4">
+                  <div>
+                    <h3 className="font-semibold">{group.title}</h3>
+                    <p className="text-xs text-slate-500">{group.description}</p>
+                  </div>
+                  {groupRows.length ? groupRows.map((row) => {
+                    const order = nested(row, "order");
+                    return (
+                      <article key={str(row.id)} className="rounded-lg border border-slate-200 p-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="font-medium">{str(order.orderNumber)}</p>
+                          <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs text-amber-800">
+                            {str(row.status)} / {str(order.paymentStatus)}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-sm text-slate-700">
+                          {money(row.amount, str(row.currency).toUpperCase())}
+                        </p>
+                        <p className="mt-1 text-xs text-slate-500">
+                          Attempt created: {date(row.createdAt)}
+                        </p>
+                        {row.reviewReason ? (
+                          <p className="mt-2 text-xs text-amber-800">{str(row.reviewReason)}</p>
+                        ) : null}
+                      </article>
+                    );
+                  }) : (
+                    <p className="rounded-lg border border-dashed p-4 text-center text-sm text-slate-500">
+                      No discrepancies in this category.
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
     </section>
 
     <section id="payments" className="space-y-4">
